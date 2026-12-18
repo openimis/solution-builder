@@ -140,6 +140,29 @@ async function ensureDistDkrRepo(branch = 'develop') {
 }
 
 
+// Partner stacks (Bahmni, OpenHIM, CHT, ...) that are not in openimis-dist_dkr.
+// A compose include path missing from dist-dkr is looked up here, and its whole
+// folder (compose file, configs, READMEs) is copied into the build.
+const LOCAL_COMPOSE_DIR = path.join('solution', 'services', 'compose');
+
+function copyLocalComposeDir(relDir) {
+    const files = {};
+    const walk = (rel) => {
+        for (const entry of fs.readdirSync(path.join(LOCAL_COMPOSE_DIR, rel), { withFileTypes: true })) {
+            const relPath = path.join(rel, entry.name);
+            if (entry.isDirectory()) { walk(relPath); continue; }
+            const text = fs.readFileSync(path.join(LOCAL_COMPOSE_DIR, relPath), 'utf8');
+            // createSolutionDirectory/createZip serialize .yml/.json values, so parse those
+            if (/\.ya?ml$/i.test(relPath)) files[relPath] = yaml.load(text);
+            else if (/\.json$/i.test(relPath)) files[relPath] = JSON.parse(text);
+            else files[relPath] = text;
+            console.log(`✔️ Copied ${relPath} from ${LOCAL_COMPOSE_DIR}`);
+        }
+    };
+    walk(relDir);
+    return files;
+}
+
 // Copy files defined in compose.yml from the dist-dkr repo
 async function copyDistDkrAssetsFromCompose(composeContent, branch = 'develop') {
 
@@ -162,12 +185,15 @@ async function copyDistDkrAssetsFromCompose(composeContent, branch = 'develop') 
                 if (fs.existsSync(srcPath)) {
                     // Read the file content
                     let fileContent = fs.readFileSync(srcPath, 'utf8');
-                    
+
                     // Fix YAML block strings if necessary
                     fileContent = yaml.load(fileContent);
 
                     outputFiles[filePath] = fileContent;
                     console.log(`✔️ Copied ${item.path} from dist-dkr`);
+                } else if (fs.existsSync(path.join(LOCAL_COMPOSE_DIR, filePath))) {
+                    // Partner stack kept in this repo: copy its whole folder
+                    Object.assign(outputFiles, copyLocalComposeDir(path.dirname(filePath)));
                 } else {
                     console.warn(`⚠️ File ${item.path} not found at path: ${srcPath}`);
                 }
@@ -177,10 +203,14 @@ async function copyDistDkrAssetsFromCompose(composeContent, branch = 'develop') 
                 for (const envFile of item.env_file) {
                     // Process the .env file itself
                     const envSrcPath = path.join(distDkrRepoPath, envFile + '.example');
+                    const localEnvPath = path.join(LOCAL_COMPOSE_DIR, envFile + '.example');
                     if (fs.existsSync(envSrcPath)) {
                         const envContent = fs.readFileSync(envSrcPath, 'utf8');
                         outputFiles[envFile] = envContent;
                         console.log(`✔️ Copied ${envFile} from dist-dkr`);
+                    } else if (fs.existsSync(localEnvPath)) {
+                        outputFiles[envFile] = fs.readFileSync(localEnvPath, 'utf8');
+                        console.log(`✔️ Copied ${envFile} from ${LOCAL_COMPOSE_DIR}`);
                     } else {
                         console.warn(`⚠️ File ${envFile} not found at path: ${envSrcPath}`);
                     }
@@ -491,14 +521,25 @@ async function main() {
          'claimai': './solution/solutions/HF.json',
           'full' : './solution/solutions/full.json',
            'SR': './solution/solutions/SR.json',
-           'IBR': './solution/solutions/IBR.json'
+           'IBR': './solution/solutions/IBR.json',
+           // Interoperability sandboxes: openIMIS + partner stacks from solution/services/compose
+           'sandbox-bahmni': './solution/solutions/sandbox-bahmni.json',
+           'sandbox-openhim': './solution/solutions/sandbox-openhim.json',
+           'sandbox-cht': './solution/solutions/sandbox-cht.json',
+           'sandbox-dci': './solution/solutions/sandbox-dci.json'
         }
 
         // Generated entry -> source module lookup, shared by every solution
         const menuEntryModuleMap = buildMenuEntryModuleMap();
 
         let outputs = {}
-        for (const [name, solution_path] of Object.entries(solutions)){
+        // --folder=NAME builds only that solution from the map
+        if (folderArg && !solutions[solutionName]) {
+            console.error(`❌ Unknown solution '${solutionName}'. Known: ${Object.keys(solutions).join(', ')}`);
+            process.exit(1);
+        }
+        const selected = folderArg ? { [solutionName]: solutions[solutionName] } : solutions;
+        for (const [name, solution_path] of Object.entries(selected)){
           console.log(`generating ${name}`)
           const { output, modules, confluenceLabel } = await processSolutions(
               solution_path,

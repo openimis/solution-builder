@@ -1,0 +1,219 @@
+# Bahmni Standard (EMR + Odoo 16), trimmed from Bahmni/bahmni-docker@8082b06 bahmni-standard/docker-compose.yml
+# to the services running on the sb-openspp sandbox (profiles emr + odoo).
+# Variables come from .env.bahmni. The insurance connector services only start with `--profile insurance`.
+services:
+  proxy:
+    image: bahmni/proxy:${PROXY_IMAGE_TAG:?}
+    ports:
+    - ${BAHMNI_HTTP_PORT:-8081}:80
+    - ${BAHMNI_HTTPS_PORT:-8444}:443
+    logging: &id001 {}
+    restart: ${RESTART_POLICY}
+    environment:
+      TZ: ${TZ}
+  bahmni-config:
+    image: bahmni/standard-config:${CONFIG_IMAGE_TAG:?}
+    volumes:
+    - ${CONFIG_VOLUME:?}:/usr/local/bahmni_config
+    logging: *id001
+    restart: ${RESTART_POLICY}
+  odoo:
+    image: bahmni/odoo-16:${ODOO_IMAGE_TAG:?[ERROR]}
+    ports:
+    - ${BAHMNI_ODOO_PORT:-8069}:8069
+    volumes:
+    - odooappdata:/var/lib/odoo
+    - ${EXTRA_ADDONS_PATH}:/mnt/extra-addons
+    - odoofilestore:/var/lib/odoo/filestore
+    - odooconfig:/etc/odoo
+    depends_on:
+      odoodb:
+        condition: service_healthy
+    environment:
+      TZ: ${TZ}
+      HOST: ${ODOO_DB_HOST}
+      USER: ${ODOO_DB_USER}
+      PASSWORD: ${ODOO_DB_PASSWORD}
+    logging: *id001
+    restart: ${RESTART_POLICY}
+  odoodb:
+    image: ${ODOO_DB_IMAGE_NAME:?[ERROR]}
+    volumes:
+    - odoodbdata:/var/lib/postgresql/data
+    - odoofilestore:/filestore:ro
+    healthcheck:
+      test:
+      - CMD-SHELL
+      - pg_isready -h localhost -U odoo
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    environment:
+      TZ: ${TZ}
+      POSTGRES_DB: ${ODOO_DB_NAME:?}
+      POSTGRES_PASSWORD: ${ODOO_DB_PASSWORD}
+      POSTGRES_USER: ${ODOO_DB_USER}
+    logging: *id001
+    restart: ${RESTART_POLICY}
+  odoo-connect:
+    image: bahmni/odoo-connect:${ODOO_CONNECT_IMAGE_TAG:?[ERROR]}
+    environment:
+      TZ: ${TZ}
+      IS_ODOO_16: true
+      ODOO_DB_SERVER: ${ODOO_DB_HOST}
+      ODOO_DB_USERNAME: ${ODOO_DB_USER:?}
+      ODOO_DB_PASSWORD: ${ODOO_DB_PASSWORD:?}
+      OPENMRS_HOST: ${OPENMRS_HOST:?}
+      OPENMRS_PORT: ${OPENMRS_PORT:?}
+      OPENMRS_ATOMFEED_USER: ${OPENMRS_ATOMFEED_USER:?}
+      OPENMRS_ATOMFEED_PASSWORD: ${OPENMRS_ATOMFEED_PASSWORD:?}
+      OPENELIS_HOST: ${OPENELIS_HOST:?}
+      OPENELIS_PORT: ${OPENELIS_PORT:?}
+      OPENELIS_ATOMFEED_USER: ${OPENELIS_ATOMFEED_USER:?}
+      OPENELIS_ATOMFEED_PASSWORD: ${OPENELIS_ATOMFEED_PASSWORD:?}
+      ODOO_HOST: ${ODOO_HOST:?}
+      ODOO_PORT: ${ODOO_PORT:?}
+      ODOO_ATOMFEED_USER: ${ODOO_ATOMFEED_USER:?}
+      ODOO_ATOMFEED_PASSWORD: ${ODOO_ATOMFEED_PASSWORD:?}
+    depends_on:
+      odoodb:
+        condition: service_healthy
+    logging: *id001
+    restart: ${RESTART_POLICY}
+  openmrs:
+    image: bahmni/openmrs:${OPENMRS_IMAGE_TAG:?}
+    environment:
+      TZ: ${TZ}
+      OMRS_DB_NAME: ${OPENMRS_DB_NAME:?}
+      OMRS_DB_HOSTNAME: ${OPENMRS_DB_HOST:?}
+      OMRS_DB_USERNAME: ${OPENMRS_DB_USERNAME:?}
+      OMRS_DB_PASSWORD: ${OPENMRS_DB_PASSWORD:?}
+      OMRS_CREATE_TABLES: ${OPENMRS_DB_CREATE_TABLES}
+      OMRS_AUTO_UPDATE_DATABASE: ${OPENMRS_DB_AUTO_UPDATE}
+      OMRS_MODULE_WEB_ADMIN: ${OPENMRS_MODULE_WEB_ADMIN}
+      OMRS_JAVA_SERVER_OPTS: ${OMRS_JAVA_SERVER_OPTS}
+      OMRS_JAVA_MEMORY_OPTS: ${OMRS_JAVA_MEMORY_OPTS}
+      OPENELIS_HOST: ${OPENELIS_HOST:?}
+      OPENELIS_PORT: ${OPENELIS_PORT:?}
+      OPENELIS_ATOMFEED_USER: ${OPENELIS_ATOMFEED_USER:?}
+      OPENELIS_ATOMFEED_PASSWORD: ${OPENELIS_ATOMFEED_PASSWORD:?}
+      SEND_MAIL: ${SEND_MAIL}
+      MAIL_TRANSPORT_PROTOCOL: ${MAIL_TRANSPORT_PROTOCOL}
+      MAIL_SMTP_HOST: ${MAIL_SMTP_HOST}
+      MAIL_SMTP_PORT: ${MAIL_SMTP_PORT}
+      MAIL_SMTP_AUTH: ${MAIL_SMTP_AUTH}
+      MAIL_SMTP_STARTTLS_ENABLE: ${MAIL_SMTP_STARTTLS_ENABLE}
+      MAIL_SMTP_SSL_ENABLE: ${MAIL_SMTP_SSL_ENABLE}
+      MAIL_DEBUG: ${MAIL_DEBUG}
+      MAIL_FROM: ${MAIL_FROM}
+      MAIL_USER: ${MAIL_USER}
+      MAIL_PASSWORD: ${MAIL_PASSWORD}
+      OMRS_DOCKER_ENV: ${OPENMRS_DOCKER_ENV}
+      OMRS_C3P0_MAX_SIZE: ${OMRS_C3P0_MAX_SIZE}
+      WEIGHT_CONCEPT_UUID: ${WEIGHT_CONCEPT_UUID}
+      HEIGHT_CONCEPT_UUID: ${HEIGHT_CONCEPT_UUID}
+      OMRS_DB_EXTRA_ARGS: ${OMRS_DB_EXTRA_ARGS}
+      LUCENE_MATCH_TYPE: ${LUCENE_MATCH_TYPE}
+      DOCUMENT_MAX_SIZE_MB: ${DOCUMENT_MAX_SIZE_MB}
+    volumes:
+    - ${CONFIG_VOLUME:?}:/etc/bahmni_config/:ro
+    - bahmni-lab-results:/home/bahmni/uploaded_results
+    - bahmni-uploaded-files:/home/bahmni/uploaded-files
+    - bahmni-patient-images:/home/bahmni/patient_images
+    - bahmni-document-images:/home/bahmni/document_images
+    - bahmni-clinical-forms:/home/bahmni/clinical_forms
+    - configuration_checksums:/openmrs/data/configuration_checksums
+    - sms-token:/openmrs/data/sms-token
+    depends_on:
+    - openmrsdb
+    logging: *id001
+    restart: ${RESTART_POLICY}
+  openmrsdb:
+    image: ${OPENMRS_DB_IMAGE_NAME:?}
+    restart: always
+    command: --sql-mode=${OPENMRS_DB_SQL_MODES:?}
+    environment:
+      TZ: ${TZ}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?}
+      MYSQL_DATABASE: ${OPENMRS_DB_NAME:?}
+      MYSQL_USER: ${OPENMRS_DB_USERNAME:?}
+      MYSQL_PASSWORD: ${OPENMRS_DB_PASSWORD:?}
+    volumes:
+    - openmrsdbdata:/var/lib/mysql
+    - configuration_checksums:/configuration_checksums
+    logging: *id001
+  bahmni-web:
+    image: bahmni/bahmni-web:${BAHMNI_WEB_IMAGE_TAG:?}
+    volumes:
+    - ${CONFIG_VOLUME:?}:/usr/local/apache2/htdocs/bahmni_config/:ro
+    logging: *id001
+    restart: ${RESTART_POLICY}
+  implementer-interface:
+    image: bahmni/implementer-interface:${IMPLEMENTER_INTERFACE_IMAGE_TAG:?}
+    depends_on:
+    - openmrs
+    logging: *id001
+    restart: ${RESTART_POLICY}
+  patient-documents:
+    image: bahmni/patient-documents:${PATIENT_DOCUMENTS_TAG:?}
+    volumes:
+    - bahmni-document-images:/usr/share/nginx/html/document_images
+    - bahmni-lab-results:/usr/share/nginx/html/uploaded_results
+    - bahmni-uploaded-files:/usr/share/nginx/html/uploaded-files
+    environment:
+      TZ: ${TZ}
+      OPENMRS_HOST: ${OPENMRS_HOST:?}
+    depends_on:
+    - openmrs
+    logging: *id001
+    restart: ${RESTART_POLICY}
+  appointments:
+    image: bahmni/appointments:${APPOINTMENTS_IMAGE_TAG:?}
+    restart: ${RESTART_POLICY}
+  ipd:
+    image: bahmni/microfrontend-ipd:${IPD_TAG:?}
+    restart: ${RESTART_POLICY}
+    logging: *id001
+  insurancedb:
+    image: ${INSURANCE_DB_IMAGE:-insurance-image}
+    profiles:
+    - insurance
+    restart: ${RESTART_POLICY:-unless-stopped}
+    environment:
+    - POSTGRES_DB=insurance
+    - POSTGRES_USER=insurance
+    - POSTGRES_PASSWORD=${INSURANCE_DB_PASSWORD:?set INSURANCE_DB_PASSWORD}
+    volumes:
+    - insurancedbdata:/var/lib/postgresql/data
+  insurance-integration:
+    image: ${INSURANCE_INTEGRATION_IMAGE:-insurance-integration}
+    profiles:
+    - insurance
+    restart: ${RESTART_POLICY:-unless-stopped}
+    depends_on:
+    - insurancedb
+    - openmrs
+    - odoo
+    volumes:
+    - ./insurance-integration/application.properties:/etc/insurance-integration/application.properties:ro
+    networks:
+    - default
+    - openimis-net
+volumes:
+  odoodbdata: null
+  odooappdata: null
+  odoofilestore: null
+  odooconfig: null
+  openmrsdbdata: null
+  bahmni-patient-images: null
+  bahmni-document-images: null
+  bahmni-clinical-forms: null
+  bahmni-config: null
+  bahmni-lab-results: null
+  bahmni-uploaded-files: null
+  configuration_checksums: null
+  sms-token: null
+  insurancedbdata: null
+networks:
+  openimis-net:
+    name: ${PROJECT_NAME:-openimis}-net

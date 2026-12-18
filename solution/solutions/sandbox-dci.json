@@ -1,0 +1,8 @@
+{
+  "modules": {
+    "api-dci": "../modules/api-dci.json"
+  },
+  "solutions": [
+    "./SR.json"
+  ]
+}

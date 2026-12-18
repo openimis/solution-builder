@@ -62,7 +62,7 @@ Public exports (`module.exports`):
 Important internals:
 
 - `fetchJSON` — loads JSON from a local path, a directory handle, or a GitHub API URL.
-- `getBePackageConf` / `getFePackageConf` — turn package definitions into pip/npm install specs. Package mode emits `package~=version` / `package@>=version` (compatible-release, so bugfixes float). Git mode uses `git`+`branch`; `forceBranch` overrides per-package `branch`.
+- `getBePackageConf` / `getFePackageConf` — turn package definitions into pip/npm install specs. Package mode emits `package~=version` / `package@>=version` (compatible-release, so bugfixes float). Git mode uses `git`+`branch`; `forceBranch` overrides per-package `branch`, except on definitions with `"pinBranch": true` (repos without a release branch, e.g. `api_dci` on `develop`).
 - `getServiceConf` / `transformComposeContent` — assemble Docker Compose includes.
 - `mergeMenusData` / `cleanMenuDictionaries` — merge menus by `id`, nest submenus, sort by `position`.
 - `mergeRolesData` — merge named roles.
@@ -97,13 +97,14 @@ Batch runner. Requires `solutionBuilder.js` and walks a hardcoded map of named s
   'claimai': './solution/solutions/HF.json',   // currently same source as SHI
   'SR':      './solution/solutions/SR.json',
   'IBR':     './solution/solutions/IBR.json',
+  'sandbox-bahmni':  './solution/solutions/sandbox-bahmni.json',   // + sandbox-openhim, sandbox-cht, sandbox-dci
 }
 ```
 
 For each name it:
 
 1. Calls `processSolutions`.
-2. Clones/updates `openimis/openimis-dist_dkr` into `.cache/openimis-dist_dkr` and copies compose include files + `.env.example`s referenced by `compose.yml`.
+2. Clones/updates `openimis/openimis-dist_dkr` into `.cache/openimis-dist_dkr` and copies compose include files + `.env.example`s referenced by `compose.yml`. Include paths missing from dist-dkr are taken from `solution/services/compose/` (partner stacks such as Bahmni, OpenHIM, CHT); the whole folder of that compose file is copied, and `.env.<name>.example` there becomes `.env.<name>`.
 3. Writes `build/<name>.zip` and `build/<name>/`.
 4. Optionally generates Confluence markup (`script/generate-confluence-aggregator.js`).
 5. Optionally publishes into a clone of `openimis/solutions`.
@@ -114,7 +115,7 @@ node workbench.js --packages               # pip/npm specs from source versions 
 node workbench.js --branch=develop --force-branch   # git, every module on that branch
 node workbench.js --docs                   # also generate Confluence markup
 node workbench.js --publish                # also push to openimis/solutions
-node workbench.js --publish --folder=NAME  # --folder is parsed but the loop uses the hardcoded names
+node workbench.js --folder=NAME            # build only that solution from the map (e.g. sandbox-bahmni)
 node workbench.js --menu-groups=multi|all|off       # "level 1.5" menu groups (default: multi)
 ```
 
@@ -194,7 +195,8 @@ solution/
 │   ├── main-menus.json
 │   ├── logo/
 │   └── theme/
-├── services/           # Docker service fragments (base, cache, openSearch)
+├── services/           # Docker service fragments (base, cache, openSearch, bahmni, openhim, cht)
+│   └── compose/        # Partner stacks not in openimis-dist_dkr (compose + configs + .env.*.example)
 ├── localesModules/     # Extra locale files (e.g. fr.json)
 └── permissions_map.json  # permission name → numeric right_id
 ```
@@ -260,6 +262,12 @@ Permission strings must exist both in some included module's `rights` and in `so
 | SR | `solution/solutions/SR.json` | Social registry |
 | claim-ai | `solution/solutions/claim-ai.json` | Health claims + AI quality |
 | full | `solution/solutions/full.json` | Maximal reference (not currently in the workbench loop) |
+| sandbox-bahmni | `solution/solutions/sandbox-bahmni.json` | SHI + FHIR R4 with Bahmni Standard (OpenMRS + Odoo) and the insurance connector |
+| sandbox-openhim | `solution/solutions/sandbox-openhim.json` | SHI + FHIR R4 with OpenHIM and the FHIR claim mediator |
+| sandbox-cht | `solution/solutions/sandbox-cht.json` | SHI + FHIR R4 with OpenHIM and CHT 4.11 |
+| sandbox-dci | `solution/solutions/sandbox-dci.json` | Social registry + `api_dci` (DCI standard API) |
+
+The `sandbox-*` solutions mirror the GIZ interoperability sandboxes (`*.s2.openimis.org`). Build them on the latest release with `node workbench.js --branch=release/26.10 --force-branch`; see the README in each `solution/services/compose/<stack>/`.
 
 Business-facing write-ups live in `docs/` (`coreMIS.md`, `SHI.md`, …). `docs/solution-builder-explained.md` is the slide source (Marp).
 

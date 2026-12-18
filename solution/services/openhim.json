@@ -1,0 +1,9 @@
+{"serviceDefinitions":{
+    "openhim": {
+        "path": "openhim/compose.openhim.yml",
+        "env_file": [
+            ".env",
+            ".env.openhim"
+        ]
+    }
+}}

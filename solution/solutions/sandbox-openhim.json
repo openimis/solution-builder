@@ -1,0 +1,9 @@
+{
+  "modules": {
+    "api-fhir-r4": "../modules/api-fhir-r4.json"
+  },
+  "solutions": [
+    "./HF.json",
+    "../services/openhim.json"
+  ]
+}

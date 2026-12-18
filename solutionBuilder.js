@@ -102,7 +102,8 @@ function getBePackageConf(name, definition, branch, forceBranch=false, packageMo
         }
         pip = definition.package + "~=" + definition.version;
     } else {
-        const gitBranch = forceBranch ? branch : (definition.branch || branch);
+        // pinBranch: the repo has no release branch, so --force-branch leaves it on its own branch
+        const gitBranch = (forceBranch && !definition.pinBranch) ? branch : (definition.branch || branch);
         pip = "git+" + definition.git + ".git@" + gitBranch + "#egg=" + definition.package;
     }
 
@@ -171,7 +172,8 @@ function getFePackageConf(name, definition, branch, forceBranch=false, packageMo
         }
         npm = definition.package + "@>=" + definition.version;
     } else {
-        const gitBranch = forceBranch ? branch : (definition.branch || branch);
+        // pinBranch: the repo has no release branch, so --force-branch leaves it on its own branch
+        const gitBranch = (forceBranch && !definition.pinBranch) ? branch : (definition.branch || branch);
         npm = definition.package + "@" + definition.git + "#" + gitBranch;
     }
 

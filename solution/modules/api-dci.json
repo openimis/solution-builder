@@ -1,0 +1,15 @@
+{
+  "menus": [],
+  "bePackages": [
+    "api_dci"
+  ],
+  "bePackageDefinitions": {
+    "api_dci": {
+      "package": "openimis-be-api_dci",
+      "git": "https://github.com/openimis/openimis-be-api_dci_py",
+      "branch": "develop",
+      "pinBranch": true
+    }
+  },
+  "rights": []
+}
