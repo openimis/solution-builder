@@ -1,0 +1,9 @@
+{"serviceDefinitions":{
+    "cht": {
+        "path": "cht/compose.cht.yml",
+        "env_file": [
+            ".env",
+            ".env.cht"
+        ]
+    }
+}}

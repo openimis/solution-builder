@@ -1,0 +1,49 @@
+{
+  "urn": "urn:openhim:mediator:django-fhir-claim-v2",
+  "version": "1.0.0",
+  "name": "Django FHIR Claim Mediator",
+  "description": "Handles authentication and forwarding of FHIR Claims.",
+  "available": true,
+  "endpoints": [
+    {
+      "name": "FHIR Claim Endpoint",
+      "host": "claim-mediator",
+      "port": 8000,
+      "path": "/mediator/claim/",
+      "type": "http"
+    }
+  ],
+  "defaultChannelConfig": [
+    {
+      "name": "openMRS claim",
+      "description": "This channel will receive OpenMRS claim JSON for OpenIMIS",
+      "urlPattern": "^/openmrs-claim-post$",
+      "isAsynchronousProcess": false,
+      "methods": [
+        "POST"
+      ],
+      "type": "http",
+      "priority": 1,
+      "requestBody": true,
+      "responseBody": true,
+      "allow": [
+        "test"
+      ],
+      "authType": "private",
+      "routes": [
+        {
+          "name": "openMRS claim -> openIMIS FHIR route",
+          "type": "http",
+          "status": "enabled",
+          "secured": false,
+          "host": "claim-mediator",
+          "port": 8000,
+          "path": "/mediator/save_openmrs_claim/",
+          "primary": true,
+          "forwardAuthHeader": true
+        }
+      ],
+      "status": "enabled"
+    }
+  ]
+}

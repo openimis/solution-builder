@@ -1,0 +1,46 @@
+# Bahmni <-> openIMIS insurance connector settings.
+# Copy to application.properties and fill in the values marked change-me.
+spring.main.banner-mode=off
+spring.datasource.initialize=false
+spring.datasource.initialization-mode=always
+spring.datasource.platform=postgres
+spring.datasource.url=jdbc:postgresql://insurancedb:5432/insurance
+spring.datasource.username=insurance
+spring.datasource.password=change-me
+spring.liquibase.enabled=false
+spring.datasource.hikari.connection-timeout=60000
+
+server.port=8092
+server.servlet.context-path=/insurance-integration/
+
+# Odoo (Bahmni billing)
+odoo.host=odoo
+odoo.port=8069
+odoo.database=odoo
+odoo.user=admin
+odoo.password=change-me
+
+imisconnect.user=admin
+imisconnect.password=change-me
+imisconnect.errortrace.include=true
+imisconnect.claimresource.save=true
+imisconnect.eligresource.save=true
+
+# openIMIS FHIR R4 API (service "backend" on openimis-net)
+openimis.api.url=http://backend:8000/api/api_fhir_r4/
+openimis.api.user=change-me
+openimis.api.password=change-me
+openimis.api.remote.user=change-me
+openimis.healthFacility.id=change-me
+openimis.enterer.id=change-me
+openimis.fhir.api.elig=http://backend:8000/api/api_fhir_r4/CoverageEligibilityRequest/
+openimis.fhir.api.elig.policy.enabled=http://backend:8000/api/api_fhir_r4/CoverageEligibilityRequest/
+openimis.fhir.api.claim=http://backend:8000/api/api_fhir_r4/Claim/
+openimis.policy.enabled=true
+
+# OpenMRS (Bahmni EMR)
+openmrs.root.url=http://openmrs:8080/openmrs/ws/rest/v1
+openmrs.fhir.url=http://openmrs:8080/openmrs/ws/fhir/Person/
+openmrs.odoo.api=http://openmrs:8080/openmrs/ws/rest/v1/example/patient/
+openmrs.user=superman
+openmrs.password=change-me

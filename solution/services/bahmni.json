@@ -1,0 +1,9 @@
+{"serviceDefinitions":{
+    "bahmni": {
+        "path": "bahmni/compose.bahmni.yml",
+        "env_file": [
+            ".env",
+            ".env.bahmni"
+        ]
+    }
+}}

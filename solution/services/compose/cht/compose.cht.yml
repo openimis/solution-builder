@@ -1,0 +1,109 @@
+# Community Health Toolkit 4.11 (cht-core + single-node CouchDB), from medic's
+# cht-core.yml / cht-couchdb.yml as run on the sb-cht sandbox. Variables come from .env.cht.
+x-cht-logging: &cht-logging
+  driver: "local"
+  options:
+    max-size: "${LOG_MAX_SIZE:-50m}"
+    max-file: "${LOG_MAX_FILES:-20}"
+
+services:
+  haproxy:
+    image: public.ecr.aws/medic/cht-haproxy:${CHT_VERSION:-4.11.0}
+    restart: always
+    hostname: haproxy
+    environment:
+      - "HAPROXY_IP=${HAPROXY_IP:-haproxy}"
+      - "COUCHDB_USER=${COUCHDB_USER:-admin}"
+      - "COUCHDB_PASSWORD=${COUCHDB_PASSWORD:?COUCHDB_PASSWORD must be set}"
+      - "COUCHDB_SERVERS=${COUCHDB_SERVERS:-couchdb}"
+      - "HAPROXY_PORT=${HAPROXY_PORT:-5984}"
+      - "HEALTHCHECK_ADDR=${HEALTHCHECK_ADDR:-healthcheck}"
+      - "DOCKER_DNS_RESOLVER=true"
+    logging: *cht-logging
+    networks: [cht-net]
+    expose:
+      - ${HAPROXY_PORT:-5984}
+
+  healthcheck:
+    image: public.ecr.aws/medic/cht-haproxy-healthcheck:${CHT_VERSION:-4.11.0}
+    restart: always
+    environment:
+      - "COUCHDB_SERVERS=${COUCHDB_SERVERS:-couchdb}"
+      - "COUCHDB_USER=${COUCHDB_USER:-admin}"
+      - "COUCHDB_PASSWORD=${COUCHDB_PASSWORD}"
+    logging: *cht-logging
+    networks: [cht-net]
+
+  api:
+    image: public.ecr.aws/medic/cht-api:${CHT_VERSION:-4.11.0}
+    restart: always
+    depends_on: [haproxy]
+    expose:
+      - "${API_PORT:-5988}"
+    environment:
+      - COUCH_URL=http://${COUCHDB_USER:-admin}:${COUCHDB_PASSWORD}@haproxy:${HAPROXY_PORT:-5984}/medic
+      - BUILDS_URL=${MARKET_URL_READ:-https://staging.dev.medicmobile.org}/${BUILDS_SERVER:-_couch/builds_4}
+      - UPGRADE_SERVICE_URL=${UPGRADE_SERVICE_URL:-http://localhost:5100}
+    logging: *cht-logging
+    # default: lets CHT outbound push reach OpenHIM (openhim-core) when both stacks are in the solution
+    networks: [cht-net, default]
+
+  sentinel:
+    image: public.ecr.aws/medic/cht-sentinel:${CHT_VERSION:-4.11.0}
+    restart: always
+    depends_on: [haproxy]
+    environment:
+      - COUCH_URL=http://${COUCHDB_USER:-admin}:${COUCHDB_PASSWORD}@haproxy:${HAPROXY_PORT:-5984}/medic
+      - API_HOST=api
+    logging: *cht-logging
+    networks: [cht-net]
+
+  nginx:
+    image: public.ecr.aws/medic/cht-nginx:${CHT_VERSION:-4.11.0}
+    restart: always
+    depends_on: [api, haproxy]
+    ports:
+      - "${CHT_HTTP_PORT:-10080}:80"
+      - "${CHT_HTTPS_PORT:-10443}:443"
+    volumes:
+      - cht-ssl:${SSL_VOLUME_MOUNT_PATH:-/etc/nginx/private/}
+    environment:
+      - API_HOST=api
+      - API_PORT=${API_PORT:-5988}
+      - "CERTIFICATE_MODE=${CERTIFICATE_MODE:-SELF_SIGNED}"
+      - "SSL_CERT_FILE_PATH=${SSL_CERT_FILE_PATH:-/etc/nginx/private/cert.pem}"
+      - "SSL_KEY_FILE_PATH=${SSL_KEY_FILE_PATH:-/etc/nginx/private/key.pem}"
+      - "COMMON_NAME=${COMMON_NAME:-localhost}"
+      - "EMAIL=${EMAIL:-admin@example.org}"
+      - "COUNTRY=${COUNTRY:-CH}"
+      - "STATE=${STATE:-Basel}"
+      - "LOCALITY=${LOCALITY:-Basel}"
+      - "ORGANISATION=${ORGANISATION:-openIMIS}"
+      - "DEPARTMENT=${DEPARTMENT:-Sandbox}"
+    logging: *cht-logging
+    networks: [cht-net]
+
+  couchdb:
+    image: public.ecr.aws/medic/cht-couchdb:${CHT_VERSION:-4.11.0}
+    restart: always
+    volumes:
+      - cht-couchdb-data:/opt/couchdb/data
+      - cht-credentials:/opt/couchdb/etc/local.d/
+    environment:
+      - "COUCHDB_USER=${COUCHDB_USER:-admin}"
+      - "COUCHDB_PASSWORD=${COUCHDB_PASSWORD}"
+      - "COUCHDB_SECRET=${COUCHDB_SECRET:?COUCHDB_SECRET must be set}"
+      - "COUCHDB_UUID=${COUCHDB_UUID:?COUCHDB_UUID must be set}"
+      - "SVC_NAME=${SVC_NAME:-couchdb}"
+      - "COUCHDB_LOG_LEVEL=${COUCHDB_LOG_LEVEL:-info}"
+    logging: *cht-logging
+    networks: [cht-net]
+
+volumes:
+  cht-ssl:
+  cht-credentials:
+  cht-couchdb-data:
+
+networks:
+  cht-net:
+    name: "${PROJECT_NAME:-openimis}-cht-net"
